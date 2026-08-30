@@ -123,7 +123,15 @@ if (GGML_HIP_RCCL)
 endif()
 
 if (GGML_HIP_EXPORT_METRICS)
-    set(CMAKE_HIP_FLAGS "${CMAKE_HIP_FLAGS} -Rpass-analysis=kernel-resource-usage --save-temps")
+    if (CXX_IS_HIPCC)
+        # When CXX_IS_HIPCC the ROCm sources are compiled as LANGUAGE CXX (see
+        # set_source_files_properties below), so CMAKE_HIP_FLAGS is never
+        # consulted and the option would silently do nothing. This is always the
+        # case on Windows, where CXX_IS_HIPCC is forced TRUE above.
+        add_compile_options(-Rpass-analysis=kernel-resource-usage --save-temps)
+    else()
+        set(CMAKE_HIP_FLAGS "${CMAKE_HIP_FLAGS} -Rpass-analysis=kernel-resource-usage --save-temps")
+    endif()
 endif()
 
 if (NOT GGML_CUDA_FA)
