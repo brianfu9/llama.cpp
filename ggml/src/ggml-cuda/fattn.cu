@@ -484,8 +484,22 @@ static best_fattn_kernel ggml_cuda_get_best_fattn_kernel(const int device, const
 
     const int ncols2_max = Q->ne[0] == 320 ? 32 : ((Q->ne[0] == 576 || Q->ne[0] == 192) ? 16 : 8);
     int gqa_ratio_eff = 1;
-    while (gqa_ratio % (2*gqa_ratio_eff) == 0 && gqa_ratio_eff < ncols2_max) {
-        gqa_ratio_eff *= 2;
+    if (cc == GGML_CUDA_CC_VOLTA) {
+        // ggml_cuda_flash_attn_ext_mma_f16_switch_ncols2 selects ncols2 by exact
+        // divisibility on Volta, so mirror that here.
+        while (gqa_ratio % (2*gqa_ratio_eff) == 0 && gqa_ratio_eff < ncols2_max) {
+            gqa_ratio_eff *= 2;
+        }
+    } else {
+        // On every other architecture that launcher selects by threshold rather
+        // than divisibility (gqa_ratio > 4 -> 8, > 2 -> 4, > 1 -> 2, else 1).
+        // Mirror it so this heuristic reasons about the tile width that will
+        // actually be launched; the two differ whenever gqa_ratio is not a
+        // power of two.
+        const int eff = gqa_opt_applies
+            ? (gqa_ratio > 4 ? 8 : (gqa_ratio > 2 ? 4 : (gqa_ratio > 1 ? 2 : 1)))
+            : 1;
+        gqa_ratio_eff = eff < ncols2_max ? eff : ncols2_max;
     }
 
     if (volta_mma_available(cc) && Q->ne[0] != 40 && Q->ne[0] != 72) {
