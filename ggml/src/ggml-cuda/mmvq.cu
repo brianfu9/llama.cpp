@@ -276,7 +276,19 @@ int get_mmvq_mmid_max_batch(ggml_type type, int cc) {
         if (GGML_CUDA_CC_IS_RDNA1(cc) || GGML_CUDA_CC_IS_RDNA2(cc)) {
             return get_mmvq_mmid_max_batch_rdna1_rdna2(type);
         }
-        if (GGML_CUDA_CC_IS_CDNA(cc)) {
+        if (GGML_CUDA_CC_IS_RDNA4(cc)) {
+        switch (type) { // tuned on Radeon AI PRO R9700 (gfx1201)
+            case GGML_TYPE_Q2_K:
+            case GGML_TYPE_Q3_K:
+            case GGML_TYPE_Q4_K:
+            case GGML_TYPE_Q5_K:
+            case GGML_TYPE_Q6_K:
+                return ne11 <= 2;
+            default:
+                return ne11 <= MMVQ_MAX_BATCH_SIZE;
+        }
+    }
+    if (GGML_CUDA_CC_IS_CDNA(cc)) {
             return get_mmvq_mmid_max_batch_cdna(type);
         }
         if (GGML_CUDA_CC_IS_GCN(cc)) {
